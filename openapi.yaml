@@ -28,6 +28,39 @@ info:
       --header 'X-OnlineOrNot-Organisation: {organisation-id}'
     ```
 
+    ## Rate limits
+
+    `RateLimit-Policy` describes the quota (`q`) and its window in seconds (`w`). `RateLimit` reports how many requests are available now (`a`) and the effective window in seconds (`w`). Both headers are Structured Field Lists (RFC 9651) using [draft-ietf-httpapi-ratelimit-headers-12](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-ratelimit-headers-12), an Internet-Draft, not an RFC.
+
+    When a Cloudflare request limiter makes a decision, `RateLimit-Policy` describes the configured policy. The limiter does not report a remaining count or reset time, so admitted requests omit `RateLimit`. A rejection includes `RateLimit` with `a=0` and uses the full policy window as a conservative wait, not an exact reset time.
+
+    An environment variable read rejected by the limiter returns `429 Too Many Requests` with:
+
+    ```text
+    RateLimit-Policy: "env-read";q=30;w=60
+    RateLimit: "env-read";a=0;w=60
+    Retry-After: 60
+    ```
+
+    If a `429` has `Retry-After`, wait at least that many seconds before retrying. `Retry-After` takes precedence over `RateLimit` when both are present. The absence of these headers does not imply unlimited requests.
+
+    | Route | Policy | Requests per window | Shared by |
+    | --- | --- | --- | --- |
+    | `GET /v1/env` and `GET /v1/env/{id}` | `env-read` | 30 per 60 seconds | Organization |
+    | `POST /v1/env`, `PATCH /v1/env/{id}`, and `DELETE /v1/env/{id}` | `env-write` | 1 per 60 seconds | Organization and HTTP method |
+    | `POST /v1/feedback` | `feedback` | 3 per 60 seconds | Bearer credential |
+    | `GET /v1/metrics/prometheus` | `prometheus` | 10 per 60 seconds | API token |
+    | `https://oonchk.com/{id}` and `/v1/heartbeat/{id}` | `heartbeat-ping` | 10 per 60 seconds | Heartbeat ID |
+    | `POST /api/auth/sign-in/sso` and `POST /api/auth/sign-in/sso/flow` | `sso-discovery` | 5 per 60 seconds | IP address |
+    | `POST /providers/{providerId}/reports` | `provider-reports` | 1 per 60 seconds | IP address |
+    | `POST /providers/activity` | `provider-activity` | 30 per 60 seconds | IP address |
+    | `POST /api/checks/{checkId}/run` | `run-check` | 1 per 60 seconds | Check ID |
+    | `POST /v1/organizations/{organizationId}/oncall-integrations/{oncallIntegrationId}/test-up` and `POST /v1/organizations/{organizationId}/oncall-integrations/{oncallIntegrationId}/test-down` | `oncall-test`, `oncall-test-cooldown` | 10 per rolling 60 seconds, plus a 10-second cooldown | Organization for the rolling quota, integration for the cooldown |
+
+    On a successful on-call test, `RateLimit` reflects availability at reservation time, not when the webhook is delivered. A successful response can include `a=0` for the cooldown or an exhausted organization quota. On `503`, the endpoints omit `RateLimit`. On `429`, `RateLimit` lists the exhausted policies, and `Retry-After` gives the longest remaining wait.
+
+    Log and trace ingestion have separate usage allowances. An unauthenticated `GET /v1/logs` has no request-rate policy to report.
+
     ## Documentation
 
     - [API Reference](https://developers.onlineornot.com) - Full API documentation with examples
@@ -6889,6 +6922,19 @@ paths:
                 type: string
         "429":
           description: Too many requests for this heartbeat ID. Retry later.
+          headers:
+            RateLimit-Policy:
+              schema:
+                type: string
+                example: '"heartbeat-ping";q=10;w=60'
+            RateLimit:
+              schema:
+                type: string
+                example: '"heartbeat-ping";a=0;w=60'
+            Retry-After:
+              schema:
+                type: string
+                example: "60"
           content:
             text/plain:
               schema:
@@ -6930,6 +6976,19 @@ paths:
                 type: string
         "429":
           description: Too many requests for this heartbeat ID. Retry later.
+          headers:
+            RateLimit-Policy:
+              schema:
+                type: string
+                example: '"heartbeat-ping";q=10;w=60'
+            RateLimit:
+              schema:
+                type: string
+                example: '"heartbeat-ping";a=0;w=60'
+            Retry-After:
+              schema:
+                type: string
+                example: "60"
           content:
             text/plain:
               schema:
@@ -7937,6 +7996,19 @@ paths:
                 $ref: '#/components/schemas/PublicApiErrorResponse'
         "429":
           description: Feedback rate limit exceeded; wait 60 seconds before another submission
+          headers:
+            RateLimit-Policy:
+              schema:
+                type: string
+                example: '"feedback";q=3;w=60'
+            RateLimit:
+              schema:
+                type: string
+                example: '"feedback";a=0;w=60'
+            Retry-After:
+              schema:
+                type: string
+                example: "60"
           content:
             application/json:
               schema:
@@ -12419,6 +12491,19 @@ paths:
                 $ref: '#/components/schemas/PublicApiErrorResponse'
         "429":
           description: Rate limit exceeded
+          headers:
+            RateLimit-Policy:
+              schema:
+                type: string
+                example: '"env-read";q=30;w=60'
+            RateLimit:
+              schema:
+                type: string
+                example: '"env-read";a=0;w=60'
+            Retry-After:
+              schema:
+                type: string
+                example: "60"
           content:
             application/json:
               schema:
@@ -12690,6 +12775,19 @@ paths:
                 $ref: '#/components/schemas/PublicApiErrorResponse'
         "429":
           description: Rate limit exceeded
+          headers:
+            RateLimit-Policy:
+              schema:
+                type: string
+                example: '"env-write";q=1;w=60'
+            RateLimit:
+              schema:
+                type: string
+                example: '"env-write";a=0;w=60'
+            Retry-After:
+              schema:
+                type: string
+                example: "60"
           content:
             application/json:
               schema:
@@ -12909,6 +13007,19 @@ paths:
                 $ref: '#/components/schemas/PublicApiErrorResponse'
         "429":
           description: Rate limit exceeded
+          headers:
+            RateLimit-Policy:
+              schema:
+                type: string
+                example: '"env-read";q=30;w=60'
+            RateLimit:
+              schema:
+                type: string
+                example: '"env-read";a=0;w=60'
+            Retry-After:
+              schema:
+                type: string
+                example: "60"
           content:
             application/json:
               schema:
@@ -13173,6 +13284,19 @@ paths:
                 $ref: '#/components/schemas/PublicApiErrorResponse'
         "429":
           description: Rate limit exceeded
+          headers:
+            RateLimit-Policy:
+              schema:
+                type: string
+                example: '"env-write";q=1;w=60'
+            RateLimit:
+              schema:
+                type: string
+                example: '"env-write";a=0;w=60'
+            Retry-After:
+              schema:
+                type: string
+                example: "60"
           content:
             application/json:
               schema:
@@ -13301,6 +13425,19 @@ paths:
                 $ref: '#/components/schemas/PublicApiErrorResponse'
         "429":
           description: Rate limit exceeded
+          headers:
+            RateLimit-Policy:
+              schema:
+                type: string
+                example: '"env-write";q=1;w=60'
+            RateLimit:
+              schema:
+                type: string
+                example: '"env-write";a=0;w=60'
+            Retry-After:
+              schema:
+                type: string
+                example: "60"
           content:
             application/json:
               schema:
