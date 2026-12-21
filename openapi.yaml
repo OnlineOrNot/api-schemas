@@ -558,6 +558,12 @@ components:
           description: 'Alert before the registered domain of the check’s target expires: the URL host, TCP hostname or DNS domain, reduced to the registered domain (https://api.example.com becomes example.com). Alerts go to the check’s email alert recipients at 30, 14, 7 and 1 day before expiry and when it expires, once per organization and domain. Requires a target with a registered domain; IP addresses and hosting providers’ subdomains have none. Defaults to false.'
         domain_expiry:
           $ref: '#/components/schemas/DomainExpiry'
+        certificate_expiry_alerts:
+          type: boolean
+          example: true
+          description: Alert before the TLS certificate served at the check’s https URL expires. Alerts go to the check’s email alert recipients at 14, 7, 3 and 1 day before expiry and when it expires, once per organization and host. Only uptime checks with an https URL support it. Defaults to false.
+        certificate_expiry:
+          $ref: '#/components/schemas/CertificateExpiry'
         check_type:
           type: string
           enum:
@@ -598,6 +604,8 @@ components:
         - webhook_alerts
         - domain_expiry_alerts
         - domain_expiry
+        - certificate_expiry_alerts
+        - certificate_expiry
         - check_type
     DomainExpiry:
       type:
@@ -640,6 +648,74 @@ components:
         - last_verified_at
       additionalProperties: false
       description: Registration expiry of the check’s domain, or null when domain_expiry_alerts is off.
+    CertificateExpiry:
+      type:
+        - object
+        - "null"
+      properties:
+        host:
+          type: string
+          example: www.example.com
+          description: Host whose certificate is watched.
+        port:
+          type: integer
+          example: 443
+        lookup_status:
+          type: string
+          enum:
+            - pending
+            - verified
+            - unavailable
+          description: 'pending: no certificate read and fewer than three consecutive target failures. verified: a certificate was read, with fewer than three consecutive target failures since then. unavailable: three or more consecutive target failures.'
+        expires_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Expiry (notAfter) of the certificate last served at the host. A date may be stale when the target or our certificate reader cannot be reached, even when lookup_status is verified.
+        issuer:
+          type:
+            - string
+            - "null"
+          example: Let's Encrypt
+          description: Organization that issued the certificate last served.
+        last_verified_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the certificate was last read from the host.
+        failure_reason:
+          type:
+            - string
+            - "null"
+          enum:
+            - dns_failed
+            - address_not_public
+            - connection_failed
+            - timeout
+            - tls_failed
+            - no_certificate
+            - probe_unavailable
+            - null
+          default: null
+          description: Why the latest lookup failed, or null when it succeeded or none has finished. probe_unavailable means our certificate reader was unavailable, not the host.
+        last_attempt_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          default: null
+          description: When the latest certificate lookup finished.
+      required:
+        - host
+        - port
+        - lookup_status
+        - expires_at
+        - issuer
+        - last_verified_at
+      additionalProperties: false
+      description: Expiry of the certificate served at the check’s URL, or null when certificate_expiry_alerts is off.
     ExpandedBrowserCheck:
       type: object
       properties:
@@ -910,6 +986,12 @@ components:
           description: 'Alert before the registered domain of the check’s target expires: the URL host, TCP hostname or DNS domain, reduced to the registered domain (https://api.example.com becomes example.com). Alerts go to the check’s email alert recipients at 30, 14, 7 and 1 day before expiry and when it expires, once per organization and domain. Requires a target with a registered domain; IP addresses and hosting providers’ subdomains have none. Defaults to false.'
         domain_expiry:
           $ref: '#/components/schemas/DomainExpiry'
+        certificate_expiry_alerts:
+          type: boolean
+          example: true
+          description: Alert before the TLS certificate served at the check’s https URL expires. Alerts go to the check’s email alert recipients at 14, 7, 3 and 1 day before expiry and when it expires, once per organization and host. Only uptime checks with an https URL support it. Defaults to false.
+        certificate_expiry:
+          $ref: '#/components/schemas/CertificateExpiry'
         version:
           type: string
           enum:
@@ -956,6 +1038,8 @@ components:
         - webhook_alerts
         - domain_expiry_alerts
         - domain_expiry
+        - certificate_expiry_alerts
+        - certificate_expiry
         - version
         - check_type
     ExpandedDnsCheck:
@@ -1082,6 +1166,12 @@ components:
           description: 'Alert before the registered domain of the check’s target expires: the URL host, TCP hostname or DNS domain, reduced to the registered domain (https://api.example.com becomes example.com). Alerts go to the check’s email alert recipients at 30, 14, 7 and 1 day before expiry and when it expires, once per organization and domain. Requires a target with a registered domain; IP addresses and hosting providers’ subdomains have none. Defaults to false.'
         domain_expiry:
           $ref: '#/components/schemas/DomainExpiry'
+        certificate_expiry_alerts:
+          type: boolean
+          example: true
+          description: Alert before the TLS certificate served at the check’s https URL expires. Alerts go to the check’s email alert recipients at 14, 7, 3 and 1 day before expiry and when it expires, once per organization and host. Only uptime checks with an https URL support it. Defaults to false.
+        certificate_expiry:
+          $ref: '#/components/schemas/CertificateExpiry'
         check_type:
           type: string
           enum:
@@ -1155,6 +1245,8 @@ components:
         - webhook_alerts
         - domain_expiry_alerts
         - domain_expiry
+        - certificate_expiry_alerts
+        - certificate_expiry
         - check_type
         - url
         - version
@@ -1328,6 +1420,12 @@ components:
           description: 'Alert before the registered domain of the check’s target expires: the URL host, TCP hostname or DNS domain, reduced to the registered domain (https://api.example.com becomes example.com). Alerts go to the check’s email alert recipients at 30, 14, 7 and 1 day before expiry and when it expires, once per organization and domain. Requires a target with a registered domain; IP addresses and hosting providers’ subdomains have none. Defaults to false.'
         domain_expiry:
           $ref: '#/components/schemas/DomainExpiry'
+        certificate_expiry_alerts:
+          type: boolean
+          example: true
+          description: Alert before the TLS certificate served at the check’s https URL expires. Alerts go to the check’s email alert recipients at 14, 7, 3 and 1 day before expiry and when it expires, once per organization and host. Only uptime checks with an https URL support it. Defaults to false.
+        certificate_expiry:
+          $ref: '#/components/schemas/CertificateExpiry'
         check_type:
           type: string
           enum:
@@ -1398,6 +1496,8 @@ components:
         - webhook_alerts
         - domain_expiry_alerts
         - domain_expiry
+        - certificate_expiry_alerts
+        - certificate_expiry
         - check_type
         - url
         - version
@@ -3441,6 +3541,10 @@ components:
           maxLength: 4000
           example: Example Domain
           description: Text to search for in the response
+        certificate_expiry_alerts:
+          type: boolean
+          example: true
+          description: Alert before the TLS certificate served at the check’s https URL expires. Alerts go to the check’s email alert recipients at 14, 7, 3 and 1 day before expiry and when it expires, once per organization and host. Only uptime checks with an https URL support it. Defaults to false.
         type:
           type: string
           enum:
@@ -3692,6 +3796,10 @@ components:
           maxLength: 4000
           example: Example Domain
           description: Text to search for in the response
+        certificate_expiry_alerts:
+          type: boolean
+          example: true
+          description: Alert before the TLS certificate served at the check’s https URL expires. Alerts go to the check’s email alert recipients at 14, 7, 3 and 1 day before expiry and when it expires, once per organization and host. Only uptime checks with an https URL support it. Defaults to false.
         headers:
           type: object
           additionalProperties:
@@ -5133,6 +5241,12 @@ components:
               description: 'Alert before the registered domain of the check’s target expires: the URL host, TCP hostname or DNS domain, reduced to the registered domain (https://api.example.com becomes example.com). Alerts go to the check’s email alert recipients at 30, 14, 7 and 1 day before expiry and when it expires, once per organization and domain. Requires a target with a registered domain; IP addresses and hosting providers’ subdomains have none. Defaults to false.'
             domain_expiry:
               $ref: '#/components/schemas/DomainExpiry'
+            certificate_expiry_alerts:
+              type: boolean
+              example: true
+              description: Alert before the TLS certificate served at the check’s https URL expires. Alerts go to the check’s email alert recipients at 14, 7, 3 and 1 day before expiry and when it expires, once per organization and host. Only uptime checks with an https URL support it. Defaults to false.
+            certificate_expiry:
+              $ref: '#/components/schemas/CertificateExpiry'
           required:
             - headers
             - text_to_search_for
@@ -5163,6 +5277,8 @@ components:
             - webhook_alerts
             - domain_expiry_alerts
             - domain_expiry
+            - certificate_expiry_alerts
+            - certificate_expiry
     Check:
       type: object
       properties:
@@ -5337,6 +5453,10 @@ components:
           maxLength: 4000
           example: Example Domain
           description: Text to search for in the response
+        certificate_expiry_alerts:
+          type: boolean
+          example: true
+          description: Alert before the TLS certificate served at the check’s https URL expires. Alerts go to the check’s email alert recipients at 14, 7, 3 and 1 day before expiry and when it expires, once per organization and host. Only uptime checks with an https URL support it. Defaults to false.
         type:
           type: string
           enum:
@@ -5604,6 +5724,10 @@ components:
           maxLength: 4000
           example: Example Domain
           description: Text to search for in the response
+        certificate_expiry_alerts:
+          type: boolean
+          example: true
+          description: Alert before the TLS certificate served at the check’s https URL expires. Alerts go to the check’s email alert recipients at 14, 7, 3 and 1 day before expiry and when it expires, once per organization and host. Only uptime checks with an https URL support it. Defaults to false.
         type:
           type: string
           enum:
