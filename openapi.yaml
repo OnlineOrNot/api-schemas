@@ -2085,6 +2085,9 @@ components:
               type: number
               enum:
                 - 60
+                - 600
+                - 3600
+                - 86400
               description: 'Bucket width by requested window: 60 seconds up to 2 hours, 600 seconds up to 24 hours, 3,600 seconds up to 7 days, and 86,400 seconds thereafter.'
               example: 60
             buckets:
