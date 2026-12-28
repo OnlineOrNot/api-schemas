@@ -2088,7 +2088,7 @@ components:
                 - 600
                 - 3600
                 - 86400
-              description: 'Bucket width by requested window: 60 seconds up to 2 hours, 600 seconds up to 24 hours, 3,600 seconds up to 7 days, and 86,400 seconds thereafter.'
+              description: Bucket width in seconds.
               example: 60
             buckets:
               type: array
@@ -2098,7 +2098,7 @@ components:
                   start:
                     type: string
                     format: date-time
-                    description: Start on a UTC clock boundary. The first bucket can start before from, and buckets at either edge can be partial.
+                    description: Bucket start time in UTC.
                     example: "2026-12-01T12:00:00.000Z"
                   count:
                     type: integer
@@ -2113,7 +2113,7 @@ components:
                   - error_count
                 additionalProperties: false
               maxItems: 200
-              description: Only buckets with matching logs, in ascending order by start time.
+              description: Buckets that contain logs, earliest first. Empty buckets are omitted.
             scanned_bytes:
               type: integer
               minimum: 0
@@ -2747,21 +2747,21 @@ components:
           enum:
             - one
             - many
-          description: One means at most one distinct non-null service among spans received in the window. Many means two or more distinct non-null services.
+          description: one when the trace's spans come from at most one named service, many when they come from two or more.
         span_count:
           type: integer
           exclusiveMinimum: 0
-          description: Number of spans received in the filtered window.
+          description: Number of spans in the trace within the time range.
         has_error:
           type: boolean
         started_at:
           type: string
           format: date-time
-          description: Earliest start time among spans received in the window, in UTC.
+          description: Earliest span start time in UTC.
         duration_ms:
           type: number
           minimum: 0
-          description: Latest end time minus earliest start time, in milliseconds, for spans received in the window.
+          description: Milliseconds from the earliest span start to the latest span end.
         last_received_at:
           type: string
           format: date-time
@@ -7600,7 +7600,7 @@ paths:
       operationId: searchLogs
       summary: Search logs
       description: |-
-        Search logs by receipt time. Logs are searchable for 30 days. Filters are combined with AND; any requested level can match. Attribute filters check native attributes, OTLP log attributes, and OTLP resource attributes.
+        Logs are searchable for 30 days. Results must match all filters.
 
         Requires LOGS:READ.
       parameters:
@@ -7613,10 +7613,10 @@ paths:
         - schema:
             type: string
             format: date-time
-            description: Inclusive server receipt time, in RFC 3339 format.
+            description: Start of the time range (RFC 3339, inclusive). Entries are filtered by the time they were received.
             example: "2026-12-01T12:00:00.000Z"
           required: true
-          description: Inclusive server receipt time, in RFC 3339 format.
+          description: Start of the time range (RFC 3339, inclusive). Entries are filtered by the time they were received.
           name: from
           in: query
         - schema:
@@ -7650,38 +7650,38 @@ paths:
         - schema:
             type: string
             pattern: ^[a-fA-F0-9]{32}$
-            description: Case-insensitive 32-digit hexadecimal trace ID. The ID cannot be all zeros.
+            description: 'Trace ID: 32 hexadecimal digits.'
             example: 4bf92f3577b34da6a3ce929d0e0e4736
           required: false
-          description: Case-insensitive 32-digit hexadecimal trace ID. The ID cannot be all zeros.
+          description: 'Trace ID: 32 hexadecimal digits.'
           name: trace_id
           in: query
         - schema:
             type: string
             maxLength: 33
-            description: 'A comma-separated list of 1–6 distinct levels: TRACE, DEBUG, INFO, WARN, ERROR and FATAL.'
+            description: 'Comma-separated levels: TRACE, DEBUG, INFO, WARN, ERROR, FATAL. Any listed level can match.'
             example: ERROR,FATAL
           required: false
-          description: 'A comma-separated list of 1–6 distinct levels: TRACE, DEBUG, INFO, WARN, ERROR and FATAL.'
+          description: 'Comma-separated levels: TRACE, DEBUG, INFO, WARN, ERROR, FATAL. Any listed level can match.'
           name: level
           in: query
         - schema:
             type: string
             minLength: 1
             maxLength: 256
-            description: Case-insensitive literal substring of the log message.
+            description: Case-insensitive substring of the log message.
             example: connection timed out
           required: false
-          description: Case-insensitive literal substring of the log message.
+          description: Case-insensitive substring of the log message.
           name: q
           in: query
         - schema:
             type: string
             pattern: ^[a-fA-F0-9]{16}$
-            description: Case-insensitive 16-digit hexadecimal span ID. The ID cannot be all zeros.
+            description: 'Span ID: 16 hexadecimal digits.'
             example: 00f067aa0ba902b7
           required: false
-          description: Case-insensitive 16-digit hexadecimal span ID. The ID cannot be all zeros.
+          description: 'Span ID: 16 hexadecimal digits.'
           name: span_id
           in: query
         - schema:
@@ -7690,12 +7690,12 @@ paths:
               type: string
             minItems: 1
             maxItems: 8
-            description: Repeat key=value to match the JSON value as text, or key to match a present key. For example, key=42 matches both the number 42 and the string "42". Use 1–128 characters in A–Z, a–z, 0–9, underscore, period, colon, slash or hyphen for each key. Values can be empty or up to 256 characters; only the first = separates the key from the value. Use at most 8 entries across attribute and not_attribute.
+            description: Use key=value to match a value, or key alone to match any entry that has the key. Values are compared as text. Repeat for more filters, up to 8 across attribute and not_attribute.
             example:
               - http.method=GET
               - request.id
           required: false
-          description: Repeat key=value to match the JSON value as text, or key to match a present key. For example, key=42 matches both the number 42 and the string "42". Use 1–128 characters in A–Z, a–z, 0–9, underscore, period, colon, slash or hyphen for each key. Values can be empty or up to 256 characters; only the first = separates the key from the value. Use at most 8 entries across attribute and not_attribute.
+          description: Use key=value to match a value, or key alone to match any entry that has the key. Values are compared as text. Repeat for more filters, up to 8 across attribute and not_attribute.
           style: form
           explode: true
           name: attribute
@@ -7706,11 +7706,11 @@ paths:
               type: string
             minItems: 1
             maxItems: 8
-            description: Repeat key=value to exclude matches on the JSON value as text, not by JSON type. For example, key=42 excludes both the number 42 and the string "42". Use 1–128 characters in A–Z, a–z, 0–9, underscore, period, colon, slash or hyphen for each key. Values can be empty or up to 256 characters; only the first = separates the key from the value. Use at most 8 entries across attribute and not_attribute.
+            description: Use key=value to exclude entries where that key has that value. Values are compared as text. Repeat for more filters, up to 8 across attribute and not_attribute.
             example:
               - http.method=OPTIONS
           required: false
-          description: Repeat key=value to exclude matches on the JSON value as text, not by JSON type. For example, key=42 excludes both the number 42 and the string "42". Use 1–128 characters in A–Z, a–z, 0–9, underscore, period, colon, slash or hyphen for each key. Values can be empty or up to 256 characters; only the first = separates the key from the value. Use at most 8 entries across attribute and not_attribute.
+          description: Use key=value to exclude entries where that key has that value. Values are compared as text. Repeat for more filters, up to 8 across attribute and not_attribute.
           style: form
           explode: true
           name: not_attribute
@@ -7752,10 +7752,10 @@ paths:
         - schema:
             type: string
             format: date-time
-            description: Exclusive server receipt time, at most 30 days after from.
+            description: End of the time range (RFC 3339, exclusive), at most 30 days after from.
             example: "2026-12-01T12:30:00.000Z"
           required: true
-          description: Exclusive server receipt time, at most 30 days after from.
+          description: End of the time range (RFC 3339, exclusive), at most 30 days after from.
           name: to
           in: query
         - schema:
@@ -7770,14 +7770,16 @@ paths:
             type: string
             minLength: 1
             maxLength: 512
+            description: next_cursor from the previous page.
           required: false
+          description: next_cursor from the previous page.
           name: cursor
           in: query
       security:
         - api_token: []
       responses:
         "200":
-          description: Matching logs and a continuation cursor
+          description: A page of matching logs
           content:
             application/json:
               schema:
@@ -7910,7 +7912,7 @@ paths:
                   - errors
                   - messages
         "400":
-          description: Invalid or unbounded search request
+          description: Invalid request
           content:
             application/json:
               schema:
@@ -7952,7 +7954,7 @@ paths:
       operationId: getLogsHistogram
       summary: Get a log histogram
       description: |-
-        Count matching logs by UTC receipt time. Logs are searchable for 30 days. Only buckets with matching logs are returned. Bucket starts align to UTC clock boundaries, independently of from. The first and last buckets can be partial. The requested window sets the bucket width: 60 seconds up to 2 hours, 600 seconds up to 24 hours, 3,600 seconds up to 7 days, and 86,400 seconds for longer windows. The error count includes ERROR and FATAL logs.
+        Count matching logs over time. Bucket widths are 60 seconds for ranges up to 2 hours, 600 seconds up to 24 hours, 3,600 seconds up to 7 days, and 86,400 seconds for longer ranges.
 
         Requires LOGS:READ.
       parameters:
@@ -7965,10 +7967,10 @@ paths:
         - schema:
             type: string
             format: date-time
-            description: Inclusive server receipt time, in RFC 3339 format.
+            description: Start of the time range (RFC 3339, inclusive). Entries are filtered by the time they were received.
             example: "2026-12-01T12:00:00.000Z"
           required: true
-          description: Inclusive server receipt time, in RFC 3339 format.
+          description: Start of the time range (RFC 3339, inclusive). Entries are filtered by the time they were received.
           name: from
           in: query
         - schema:
@@ -8002,38 +8004,38 @@ paths:
         - schema:
             type: string
             pattern: ^[a-fA-F0-9]{32}$
-            description: Case-insensitive 32-digit hexadecimal trace ID. The ID cannot be all zeros.
+            description: 'Trace ID: 32 hexadecimal digits.'
             example: 4bf92f3577b34da6a3ce929d0e0e4736
           required: false
-          description: Case-insensitive 32-digit hexadecimal trace ID. The ID cannot be all zeros.
+          description: 'Trace ID: 32 hexadecimal digits.'
           name: trace_id
           in: query
         - schema:
             type: string
             maxLength: 33
-            description: 'A comma-separated list of 1–6 distinct levels: TRACE, DEBUG, INFO, WARN, ERROR and FATAL.'
+            description: 'Comma-separated levels: TRACE, DEBUG, INFO, WARN, ERROR, FATAL. Any listed level can match.'
             example: ERROR,FATAL
           required: false
-          description: 'A comma-separated list of 1–6 distinct levels: TRACE, DEBUG, INFO, WARN, ERROR and FATAL.'
+          description: 'Comma-separated levels: TRACE, DEBUG, INFO, WARN, ERROR, FATAL. Any listed level can match.'
           name: level
           in: query
         - schema:
             type: string
             minLength: 1
             maxLength: 256
-            description: Case-insensitive literal substring of the log message.
+            description: Case-insensitive substring of the log message.
             example: connection timed out
           required: false
-          description: Case-insensitive literal substring of the log message.
+          description: Case-insensitive substring of the log message.
           name: q
           in: query
         - schema:
             type: string
             pattern: ^[a-fA-F0-9]{16}$
-            description: Case-insensitive 16-digit hexadecimal span ID. The ID cannot be all zeros.
+            description: 'Span ID: 16 hexadecimal digits.'
             example: 00f067aa0ba902b7
           required: false
-          description: Case-insensitive 16-digit hexadecimal span ID. The ID cannot be all zeros.
+          description: 'Span ID: 16 hexadecimal digits.'
           name: span_id
           in: query
         - schema:
@@ -8042,12 +8044,12 @@ paths:
               type: string
             minItems: 1
             maxItems: 8
-            description: Repeat key=value to match the JSON value as text, or key to match a present key. For example, key=42 matches both the number 42 and the string "42". Use 1–128 characters in A–Z, a–z, 0–9, underscore, period, colon, slash or hyphen for each key. Values can be empty or up to 256 characters; only the first = separates the key from the value. Use at most 8 entries across attribute and not_attribute.
+            description: Use key=value to match a value, or key alone to match any entry that has the key. Values are compared as text. Repeat for more filters, up to 8 across attribute and not_attribute.
             example:
               - http.method=GET
               - request.id
           required: false
-          description: Repeat key=value to match the JSON value as text, or key to match a present key. For example, key=42 matches both the number 42 and the string "42". Use 1–128 characters in A–Z, a–z, 0–9, underscore, period, colon, slash or hyphen for each key. Values can be empty or up to 256 characters; only the first = separates the key from the value. Use at most 8 entries across attribute and not_attribute.
+          description: Use key=value to match a value, or key alone to match any entry that has the key. Values are compared as text. Repeat for more filters, up to 8 across attribute and not_attribute.
           style: form
           explode: true
           name: attribute
@@ -8058,11 +8060,11 @@ paths:
               type: string
             minItems: 1
             maxItems: 8
-            description: Repeat key=value to exclude matches on the JSON value as text, not by JSON type. For example, key=42 excludes both the number 42 and the string "42". Use 1–128 characters in A–Z, a–z, 0–9, underscore, period, colon, slash or hyphen for each key. Values can be empty or up to 256 characters; only the first = separates the key from the value. Use at most 8 entries across attribute and not_attribute.
+            description: Use key=value to exclude entries where that key has that value. Values are compared as text. Repeat for more filters, up to 8 across attribute and not_attribute.
             example:
               - http.method=OPTIONS
           required: false
-          description: Repeat key=value to exclude matches on the JSON value as text, not by JSON type. For example, key=42 excludes both the number 42 and the string "42". Use 1–128 characters in A–Z, a–z, 0–9, underscore, period, colon, slash or hyphen for each key. Values can be empty or up to 256 characters; only the first = separates the key from the value. Use at most 8 entries across attribute and not_attribute.
+          description: Use key=value to exclude entries where that key has that value. Values are compared as text. Repeat for more filters, up to 8 across attribute and not_attribute.
           style: form
           explode: true
           name: not_attribute
@@ -8104,17 +8106,17 @@ paths:
         - schema:
             type: string
             format: date-time
-            description: Exclusive server receipt time, at most 30 days after from.
+            description: End of the time range (RFC 3339, exclusive), at most 30 days after from.
             example: "2026-12-01T12:30:00.000Z"
           required: true
-          description: Exclusive server receipt time, at most 30 days after from.
+          description: End of the time range (RFC 3339, exclusive), at most 30 days after from.
           name: to
           in: query
       security:
         - api_token: []
       responses:
         "200":
-          description: UTC buckets and scan metrics
+          description: Log counts by time bucket
           content:
             application/json:
               example:
@@ -8131,7 +8133,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LogHistogramResponse'
         "400":
-          description: Invalid or unbounded search request
+          description: Invalid request
           content:
             application/json:
               schema:
@@ -8173,7 +8175,7 @@ paths:
       operationId: getLogUsage
       summary: Read log and span usage
       description: |-
-        Read separate accepted log-byte and span allowances, plus shared USD pay-as-you-go spending, for the current billing month.
+        Get log and span usage, allowances, and spending for the current billing month.
 
         Requires LOGS:READ.
       parameters:
@@ -8187,7 +8189,7 @@ paths:
         - api_token: []
       responses:
         "200":
-          description: Current log usage and allowance
+          description: Current log and span usage
           content:
             application/json:
               schema:
@@ -8205,11 +8207,11 @@ paths:
                       used_bytes:
                         type: integer
                         minimum: 0
-                        description: Accepted uncompressed log bytes, including metadata; excludes spans.
+                        description: Uncompressed bytes for accepted logs, including metadata.
                       used_records:
                         type: integer
                         minimum: 0
-                        description: Accepted log records; excludes spans.
+                        description: Number of accepted logs.
                       used_spans:
                         type: integer
                         minimum: 0
@@ -8465,7 +8467,7 @@ paths:
       operationId: searchTraces
       summary: Search spans
       description: |-
-        Search spans by receipt time. Spans are searchable for 30 days. All filters apply to the same span. Attribute filters check span and resource attributes. Spans have a separate five-million monthly allowance and share an optional pay-as-you-go budget with logs.
+        Spans are searchable for 30 days. Each span must match all filters.
 
         Requires LOGS:READ.
       parameters:
@@ -8478,19 +8480,19 @@ paths:
         - schema:
             type: string
             format: date-time
-            description: Inclusive server receipt time, in RFC 3339 format.
+            description: Start of the time range (RFC 3339, inclusive). Entries are filtered by the time they were received.
             example: "2026-12-01T12:00:00.000Z"
           required: true
-          description: Inclusive server receipt time, in RFC 3339 format.
+          description: Start of the time range (RFC 3339, inclusive). Entries are filtered by the time they were received.
           name: from
           in: query
         - schema:
             type: string
             format: date-time
-            description: Exclusive server receipt time, at most 30 days after from.
+            description: End of the time range (RFC 3339, exclusive), at most 30 days after from.
             example: "2026-12-01T12:30:00.000Z"
           required: true
-          description: Exclusive server receipt time, at most 30 days after from.
+          description: End of the time range (RFC 3339, exclusive), at most 30 days after from.
           name: to
           in: query
         - schema:
@@ -8505,7 +8507,9 @@ paths:
             type: string
             minLength: 1
             maxLength: 512
+            description: next_cursor from the previous page.
           required: false
+          description: next_cursor from the previous page.
           name: cursor
           in: query
         - schema:
@@ -8557,12 +8561,12 @@ paths:
               type: string
             minItems: 1
             maxItems: 8
-            description: Repeat key=value to match the JSON value as text, or key to match a present key. For example, key=42 matches both the number 42 and the string "42". Use 1–128 characters in A–Z, a–z, 0–9, underscore, period, colon, slash or hyphen for each key. Values can be empty or up to 256 characters; only the first = separates the key from the value. Use at most 8 entries across attribute and not_attribute.
+            description: Use key=value to match a value, or key alone to match any entry that has the key. Values are compared as text. Repeat for more filters, up to 8 across attribute and not_attribute.
             example:
               - http.method=GET
               - request.id
           required: false
-          description: Repeat key=value to match the JSON value as text, or key to match a present key. For example, key=42 matches both the number 42 and the string "42". Use 1–128 characters in A–Z, a–z, 0–9, underscore, period, colon, slash or hyphen for each key. Values can be empty or up to 256 characters; only the first = separates the key from the value. Use at most 8 entries across attribute and not_attribute.
+          description: Use key=value to match a value, or key alone to match any entry that has the key. Values are compared as text. Repeat for more filters, up to 8 across attribute and not_attribute.
           style: form
           explode: true
           name: attribute
@@ -8573,11 +8577,11 @@ paths:
               type: string
             minItems: 1
             maxItems: 8
-            description: Repeat key=value to exclude matches on the JSON value as text, not by JSON type. For example, key=42 excludes both the number 42 and the string "42". Use 1–128 characters in A–Z, a–z, 0–9, underscore, period, colon, slash or hyphen for each key. Values can be empty or up to 256 characters; only the first = separates the key from the value. Use at most 8 entries across attribute and not_attribute.
+            description: Use key=value to exclude entries where that key has that value. Values are compared as text. Repeat for more filters, up to 8 across attribute and not_attribute.
             example:
               - http.method=OPTIONS
           required: false
-          description: Repeat key=value to exclude matches on the JSON value as text, not by JSON type. For example, key=42 excludes both the number 42 and the string "42". Use 1–128 characters in A–Z, a–z, 0–9, underscore, period, colon, slash or hyphen for each key. Values can be empty or up to 256 characters; only the first = separates the key from the value. Use at most 8 entries across attribute and not_attribute.
+          description: Use key=value to exclude entries where that key has that value. Values are compared as text. Repeat for more filters, up to 8 across attribute and not_attribute.
           style: form
           explode: true
           name: not_attribute
@@ -8620,10 +8624,10 @@ paths:
             type: string
             minLength: 1
             maxLength: 256
-            description: Case-insensitive literal substring of a span name.
+            description: Case-insensitive substring of the span name.
             example: checkout
           required: false
-          description: Case-insensitive literal substring of a span name.
+          description: Case-insensitive substring of the span name.
           name: name
           in: query
         - schema:
@@ -8640,13 +8644,13 @@ paths:
         - api_token: []
       responses:
         "200":
-          description: Matching spans and a continuation cursor
+          description: A page of matching spans
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/TraceSearchResponse'
         "400":
-          description: Invalid or unbounded search request
+          description: Invalid request
           content:
             application/json:
               schema:
@@ -8688,7 +8692,7 @@ paths:
       operationId: listTraceSummaries
       summary: List trace summaries
       description: |-
-        List one summary per trace, newest receipt first. Spans are searchable for 30 days. The receipt window, project, and environment filters select which spans contribute to the count and duration. For the remaining filters, each positive span filter can match a different span in the selected set. A trace is excluded if any selected span matches not_service or not_attribute. The minimum duration applies to the trace in the selected set, not to individual spans. A window entirely outside retention returns an empty page.
+        List one summary per trace, newest first by the last span received. Only spans in the time range, project, and environments count. Service, name, status, and attribute filters can match different spans. A match on not_attribute excludes the trace.
 
         Requires LOGS:READ.
       parameters:
@@ -8701,19 +8705,19 @@ paths:
         - schema:
             type: string
             format: date-time
-            description: Inclusive server receipt time, in RFC 3339 format.
+            description: Start of the time range (RFC 3339, inclusive). Entries are filtered by the time they were received.
             example: "2026-12-01T12:00:00.000Z"
           required: true
-          description: Inclusive server receipt time, in RFC 3339 format.
+          description: Start of the time range (RFC 3339, inclusive). Entries are filtered by the time they were received.
           name: from
           in: query
         - schema:
             type: string
             format: date-time
-            description: Exclusive server receipt time, at most 30 days after from.
+            description: End of the time range (RFC 3339, exclusive), at most 30 days after from.
             example: "2026-12-01T12:30:00.000Z"
           required: true
-          description: Exclusive server receipt time, at most 30 days after from.
+          description: End of the time range (RFC 3339, exclusive), at most 30 days after from.
           name: to
           in: query
         - schema:
@@ -8728,9 +8732,9 @@ paths:
             type: string
             minLength: 1
             maxLength: 512
-            description: Opaque next_cursor from the previous page.
+            description: next_cursor from the previous page.
           required: false
-          description: Opaque next_cursor from the previous page.
+          description: next_cursor from the previous page.
           name: cursor
           in: query
         - schema:
@@ -8751,20 +8755,20 @@ paths:
             type: string
             minLength: 1
             maxLength: 255
-            description: Match a trace if any span in the filtered window has this service. This filter does not remove other spans from the summary.
+            description: Match traces with at least one span from this service.
             example: checkout
           required: false
-          description: Match a trace if any span in the filtered window has this service. This filter does not remove other spans from the summary.
+          description: Match traces with at least one span from this service.
           name: service
           in: query
         - schema:
             type: string
             minLength: 1
             maxLength: 128
-            description: Before grouping, keep only spans in this environment.
+            description: Include only spans in this environment.
             example: production
           required: false
-          description: Before grouping, keep only spans in this environment.
+          description: Include only spans in this environment.
           name: environment
           in: query
         - schema:
@@ -8773,12 +8777,12 @@ paths:
               type: string
             minItems: 1
             maxItems: 8
-            description: Repeat key=value to match the JSON value as text, or key to match a present key. For example, key=42 matches both the number 42 and the string "42". Use 1–128 characters in A–Z, a–z, 0–9, underscore, period, colon, slash or hyphen for each key. Values can be empty or up to 256 characters; only the first = separates the key from the value. Use at most 8 entries across attribute and not_attribute.
+            description: Use key=value to match a value, or key alone to match any entry that has the key. Values are compared as text. Repeat for more filters, up to 8 across attribute and not_attribute.
             example:
               - http.method=GET
               - request.id
           required: false
-          description: Repeat key=value to match the JSON value as text, or key to match a present key. For example, key=42 matches both the number 42 and the string "42". Use 1–128 characters in A–Z, a–z, 0–9, underscore, period, colon, slash or hyphen for each key. Values can be empty or up to 256 characters; only the first = separates the key from the value. Use at most 8 entries across attribute and not_attribute.
+          description: Use key=value to match a value, or key alone to match any entry that has the key. Values are compared as text. Repeat for more filters, up to 8 across attribute and not_attribute.
           style: form
           explode: true
           name: attribute
@@ -8789,11 +8793,11 @@ paths:
               type: string
             minItems: 1
             maxItems: 8
-            description: Repeat key=value to exclude matches on the JSON value as text, not by JSON type. For example, key=42 excludes both the number 42 and the string "42". Use 1–128 characters in A–Z, a–z, 0–9, underscore, period, colon, slash or hyphen for each key. Values can be empty or up to 256 characters; only the first = separates the key from the value. Use at most 8 entries across attribute and not_attribute.
+            description: Use key=value to exclude entries where that key has that value. Values are compared as text. Repeat for more filters, up to 8 across attribute and not_attribute.
             example:
               - http.method=OPTIONS
           required: false
-          description: Repeat key=value to exclude matches on the JSON value as text, not by JSON type. For example, key=42 excludes both the number 42 and the string "42". Use 1–128 characters in A–Z, a–z, 0–9, underscore, period, colon, slash or hyphen for each key. Values can be empty or up to 256 characters; only the first = separates the key from the value. Use at most 8 entries across attribute and not_attribute.
+          description: Use key=value to exclude entries where that key has that value. Values are compared as text. Repeat for more filters, up to 8 across attribute and not_attribute.
           style: form
           explode: true
           name: not_attribute
@@ -8806,11 +8810,11 @@ paths:
               maxLength: 255
             minItems: 1
             maxItems: 8
-            description: Repeat up to 8 times. Exclude a trace if any span selected by the window, project, and environment filters has a listed service.
+            description: Repeat up to 8 times. Excludes traces that have a span from a listed service.
             example:
               - health-check
           required: false
-          description: Repeat up to 8 times. Exclude a trace if any span selected by the window, project, and environment filters has a listed service.
+          description: Repeat up to 8 times. Excludes traces that have a span from a listed service.
           style: form
           explode: true
           name: not_service
@@ -8823,11 +8827,11 @@ paths:
               maxLength: 128
             minItems: 1
             maxItems: 8
-            description: Repeat up to 8 times to remove spans in these environments before grouping.
+            description: Repeat up to 8 times to exclude spans in these environments.
             example:
               - staging
           required: false
-          description: Repeat up to 8 times to remove spans in these environments before grouping.
+          description: Repeat up to 8 times to exclude spans in these environments.
           style: form
           explode: true
           name: not_environment
@@ -8836,20 +8840,20 @@ paths:
             type: string
             minLength: 1
             maxLength: 256
-            description: Match a case-insensitive literal substring of any qualifying span name. Each positive filter can match a different span.
+            description: Case-insensitive substring of any span name in the trace.
             example: checkout
           required: false
-          description: Match a case-insensitive literal substring of any qualifying span name. Each positive filter can match a different span.
+          description: Case-insensitive substring of any span name in the trace.
           name: name
           in: query
         - schema:
             type: integer
             minimum: 1
             maximum: 86400000
-            description: 'Minimum trace duration in milliseconds: latest span end minus earliest span start in the filtered window.'
+            description: Minimum trace duration in milliseconds.
             example: 250
           required: false
-          description: 'Minimum trace duration in milliseconds: latest span end minus earliest span start in the filtered window.'
+          description: Minimum trace duration in milliseconds.
           name: min_duration_ms
           in: query
         - schema:
@@ -8866,7 +8870,7 @@ paths:
         - api_token: []
       responses:
         "200":
-          description: Matching trace summaries and a continuation cursor
+          description: A page of matching trace summaries
           content:
             application/json:
               example:
@@ -8889,7 +8893,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TraceSummarySearchResponse'
         "400":
-          description: Invalid or unbounded search request
+          description: Invalid request
           content:
             application/json:
               schema:
