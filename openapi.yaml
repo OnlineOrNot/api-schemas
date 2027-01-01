@@ -6206,6 +6206,35 @@ components:
             - HIGH
           example: LOW
           description: '[Alert priority](https://onlineornot.com/docs/how-to/alerts/configure-priority).'
+        last_signal:
+          type:
+            - string
+            - "null"
+          enum:
+            - start
+            - success
+            - fail
+            - null
+          example: success
+          description: 'Most recent signal received: start, success (a plain ping or exit code 0) or fail (fail or a non-zero exit code)'
+        last_signal_at:
+          type:
+            - string
+            - "null"
+          example: "2021-01-01T00:00:00.000Z"
+          description: When the most recent signal was received
+        last_exit_code:
+          type:
+            - integer
+            - "null"
+          example: 0
+          description: Exit code reported by the most recent success or fail signal, or null when none was reported
+        last_duration_ms:
+          type:
+            - integer
+            - "null"
+          example: 93000
+          description: Milliseconds between the start signal and the success or fail signal that ended the most recent run, or null when that run sent no start signal
         created_at:
           type: string
           example: "2021-01-01T00:00:00.000Z"
@@ -6225,6 +6254,10 @@ components:
         - grace_period
         - reminder_alert_interval_minutes
         - alert_priority
+        - last_signal
+        - last_signal_at
+        - last_exit_code
+        - last_duration_ms
         - created_at
         - updated_at
     ExpandedHeartbeat:
@@ -21430,6 +21463,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PublicApiErrorResponse'
+        "413":
+          description: Status page request exceeds the upload size limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicApiErrorResponse'
         "415":
           description: 'Unsupported Media Type: the request body must be sent as application/json'
           content:
@@ -21835,6 +21874,12 @@ paths:
                 $ref: '#/components/schemas/PublicApiErrorResponse'
         "403":
           description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicApiErrorResponse'
+        "413":
+          description: Status page request exceeds the upload size limit
           content:
             application/json:
               schema:
